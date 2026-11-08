@@ -2,6 +2,7 @@ package com.amine.ecommerce.http;
 
 import com.amine.ecommerce.dto.order.CreateOrder;
 import com.amine.ecommerce.dto.order.OrderResponse;
+import com.amine.ecommerce.dto.order.UpdateOrderStatus;
 import com.amine.ecommerce.entities.Order;
 import com.amine.ecommerce.response.GlobalResponse;
 import com.amine.ecommerce.service.OrderService;
@@ -36,6 +37,21 @@ public class OrderController {
     @GetMapping("/{id}")
     public ResponseEntity<GlobalResponse<Order>> findById(@PathVariable UUID id) {
         Order order = orderService.findById(id);
+        return new ResponseEntity<>(new GlobalResponse<>(order), HttpStatus.OK);
+    }
+
+    @PutMapping("/{id}/confirm")
+    public ResponseEntity<GlobalResponse<Order>> confirmOrder(@PathVariable UUID id) {
+        Order order = orderService.confirmOrder(id);
+        return new ResponseEntity<>(new GlobalResponse<>(order), HttpStatus.OK);
+    }
+
+    @PutMapping("/{id}/status")
+    public ResponseEntity<GlobalResponse<Order>> updateStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateOrderStatus request
+    ) {
+        Order order = orderService.updateStatus(id, request.status());
         return new ResponseEntity<>(new GlobalResponse<>(order), HttpStatus.OK);
     }
 

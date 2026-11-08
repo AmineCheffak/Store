@@ -38,4 +38,5 @@ public class Order {
     private Client client;
 
     private Double totalPrice;
+    private String status = "PENDING";
 }

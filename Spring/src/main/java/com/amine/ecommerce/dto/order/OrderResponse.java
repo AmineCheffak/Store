@@ -9,8 +9,24 @@ public record OrderResponse(
         Instant createdAt,
         List<ProductItem> products,
         UUID client,
-        double totalPrice
+        ClientInfo clientInfo,
+        double totalPrice,
+        String status
 ) {
-    public record ProductItem(UUID id, String status) {
-    }
+    public record ProductItem(
+            UUID id,
+            String name,
+            String category,
+            double price,
+            List<String> images,
+            String status,
+            int quantity
+    ) {}
+
+    public record ClientInfo(
+            UUID id,
+            String username,
+            String firstName,
+            String lastName
+    ) {}
 }

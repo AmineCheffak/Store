@@ -7,6 +7,7 @@ import com.amine.ecommerce.response.GlobalResponse;
 import com.amine.ecommerce.service.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,11 +30,11 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<GlobalResponse<List<Product>>> findAll(
-//
-//            @Reqe
-    ) {
-        List<Product> products = productService.findAll();
+    public ResponseEntity<GlobalResponse<Page<Product>>> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size
+            ) {
+        Page<Product> products = productService.findAll(page,size);
         return new ResponseEntity<>(new GlobalResponse<>(products), HttpStatus.OK);
     }
 

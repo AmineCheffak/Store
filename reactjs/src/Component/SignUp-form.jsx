@@ -49,7 +49,7 @@ export function SignUpForm({ className = "", ...props }) {
 
     try {
       setLoading(true);
-      const res = await fetch("http://localhost:8080/auth/v1/register", {
+      const res = await fetch("/api/auth/v1/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

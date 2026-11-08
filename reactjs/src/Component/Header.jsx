@@ -1,11 +1,34 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Cookies from "js-cookie";
-import Nav from "./Nav";
-import Button from "./Button";
-import { Avatar, Menu, MenuItem, ListItemIcon, Divider, IconButton, Tooltip } from "@mui/material";
+
+import {
+    Avatar,
+    Menu,
+    MenuItem,
+    ListItemIcon,
+    Divider,
+    IconButton,
+    Tooltip,
+} from "@mui/material";
+
 import { deepOrange } from "@mui/material/colors";
-import { Search, ShoppingCart, Menu as MenuIcon, X, User, Settings, LogOut } from "lucide-react";
+
+import {
+    Search,
+    ShoppingCart,
+    Menu as MenuIcon,
+    X,
+    User,
+    Settings,
+    LogOut,
+    Package,
+    Home,
+    Store,
+    ChevronRight,
+} from "lucide-react";
+
+import { useIsAdmin } from "../utils/auth";
 
 export default function Header({
     token,
@@ -16,250 +39,282 @@ export default function Header({
     onSearch,
 }) {
     const navigate = useNavigate();
+
+    const [searchOpen, setSearchOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [accountAnchorEl, setAccountAnchorEl] = useState(null);
+    const [loggedOutToken, setLoggedOutToken] = useState(null);
+
+    const isAuthenticated = Boolean(token) && token !== loggedOutToken;
     const accountMenuOpen = Boolean(accountAnchorEl);
 
-    const handleSearchSubmit = () => {
-        if (typeof onSearch === "function") {
-            onSearch(searchTerm);
-        }
-    };
+    const { isAdmin } = useIsAdmin(isAuthenticated ? token : null);
 
     const goTo = (path) => {
         setMenuOpen(false);
+        setSearchOpen(false);
         navigate(path);
     };
 
-    const handleAccountClick = (event) => {
-        setAccountAnchorEl(event.currentTarget);
-    };
+    const handleSearch = (event) => {
+        event.preventDefault();
 
-    const handleAccountClose = () => {
-        setAccountAnchorEl(null);
-    };
-
-    const handleGoToProfile = () => {
-        handleAccountClose();
-        navigate("/profile");
+        onSearch?.(searchTerm.trim());
     };
 
     const handleLogout = () => {
-        handleAccountClose();
+        setAccountAnchorEl(null);
+        setLoggedOutToken(token);
+
         Cookies.remove("token");
         localStorage.removeItem("userId");
+
         navigate("/");
     };
 
-    return (
-        <header className="fixed left-0 top-0 z-50 w-full bg-[#131921] text-white shadow-md">
-            <div className="flex w-full items-center gap-3 px-4 py-3">
+    const closeAccountMenu = () => {
+        setAccountAnchorEl(null);
+    };
 
-                {/* Hamburger (mobile/tablet only) */}
-                {!token && (
+    const menuLink = (label, path, Icon) => (
+        <button
+            key={path}
+            type="button"
+            onClick={() => goTo(path)}
+            className="group flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm text-gray-300 transition hover:bg-white/10 hover:text-white"
+        >
+            <span className="flex items-center gap-3">
+                <Icon size={19} className="text-gray-400 group-hover:text-[#febd69]" />
+                {label}
+            </span>
+
+            <ChevronRight
+                size={16}
+                className="text-gray-600 transition group-hover:translate-x-1 group-hover:text-[#febd69]"
+            />
+        </button>
+    );
+
+    return (
+        <header className="fixed left-0 top-0 z-50 w-full border-b border-white/10 bg-[#131921]/95 text-white shadow-lg backdrop-blur-xl">
+
+            {/* Main Header */}
+            <div className="mx-auto flex h-[68px] max-w-[1600px] items-center justify-between px-4 sm:px-6">
+
+                {/* Left Side */}
+                <div className="flex items-center gap-3">
+
+                    {/* Logo */}
                     <button
                         type="button"
-                        aria-label="Toggle menu"
-                        onClick={() => setMenuOpen((prev) => !prev)}
-                        className="flex shrink-0 items-center justify-center rounded-sm p-2 hover:bg-white/10 lg:hidden"
+                        onClick={() => goTo("/")}
+                        className="text-2xl font-extrabold tracking-tight transition hover:text-[#febd69] sm:text-3xl"
                     >
-                        {menuOpen ? <X size={22} /> : <MenuIcon size={22} />}
+                        Amazon<span className="text-[#febd69]">.</span>
                     </button>
-                )}
 
-                {/* Logo */}
-                <div
-                    className="flex shrink-0 cursor-pointer items-center rounded-sm border border-transparent px-2 py-1 hover:border-white"
-                    onClick={() => goTo("/")}
-                >
-                    <h1 className="text-2xl font-bold sm:text-3xl">Amazon</h1>
                 </div>
 
-                {/* Search - visible from md up */}
-                <div className="hidden flex-1 md:flex">
-                    <div className="flex h-10 w-full overflow-hidden rounded-md">
-                        <input
-                            type="text"
-                            placeholder="Search products..."
-                            value={searchTerm}
-                            onChange={(event) => onSearchTermChange?.(event.target.value)}
-                            onKeyDown={(event) => {
-                                if (event.key === "Enter") {
-                                    event.preventDefault();
-                                    handleSearchSubmit();
-                                }
-                            }}
-                            className="w-full bg-white px-4 text-sm text-gray-800 outline-none"
-                        />
+                {/* Right Side */}
+                <div className="flex items-center gap-2 sm:gap-3">
+
+                    {/* Search Button */}
+                    <Tooltip title="Search">
                         <button
                             type="button"
-                            aria-label="Search products"
-                            onClick={handleSearchSubmit}
-                            className="flex w-12 items-center justify-center bg-[#febd69] text-xl text-gray-900 transition hover:bg-[#f3a847]"
+                            aria-label="Toggle search"
+                            aria-expanded={searchOpen}
+                            onClick={() => {
+                                setSearchOpen((prev) => !prev);
+                                setMenuOpen(false);
+                            }}
+                            className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+                                searchOpen
+                                    ? "border-[#febd69] bg-[#febd69]/10 text-[#febd69]"
+                                    : "border-white/10 text-white hover:border-white/30 hover:bg-white/10"
+                            }`}
                         >
-                            <Search size={18} />
+                            {searchOpen ? <X size={20} /> : <Search size={20} />}
                         </button>
-                    </div>
-                </div>
+                    </Tooltip>
 
-                {/* Push right side items to the end when search is hidden */}
-                <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-                    {/* Desktop nav */}
-                    <div className="hidden lg:block">
-                        {!token && <Nav />}
-                    </div>
+                    {/* Cart */}
+                    <Tooltip title="Shopping Cart">
+                        <button
+                            type="button"
+                            onClick={() => goTo("/Carts")}
+                            aria-label="Shopping cart"
+                            className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 transition hover:border-white/30 hover:bg-white/10"
+                        >
+                            <ShoppingCart size={20} />
 
-                    <button
-                        type="button"
-                        aria-label="Open cart"
-                        className="relative flex items-center justify-center rounded-full border border-white/30 p-2 text-white transition hover:bg-white/10"
-                        onClick={() => goTo("/Carts")}
-                    >
-                        <ShoppingCart size={20} />
-                        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#febd69] px-1 text-[10px] font-bold text-black">
-                            {orderCount}
-                        </span>
-                    </button>
+                            <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#febd69] px-1 text-[10px] font-bold text-black">
+                                {orderCount}
+                            </span>
+                        </button>
+                    </Tooltip>
 
-                    {!token && (
-                        <Button
-                            text="Login"
-                            onClick={() => goTo("/login")}
-                        />
-                    )}
-
-                    {token && (
-                        <>
-                            <Tooltip title="Account settings">
-                                <div
-                                    className="flex cursor-pointer items-center gap-2 rounded-sm border border-transparent px-2 py-1 hover:border-white"
-                                    onClick={handleAccountClick}
-                                    aria-controls={accountMenuOpen ? "account-menu" : undefined}
-                                    aria-haspopup="true"
-                                    aria-expanded={accountMenuOpen ? "true" : undefined}
-                                >
-                                    <IconButton size="small" sx={{ p: 0 }}>
-                                        <Avatar
-                                            sx={{
-                                                width: 36,
-                                                height: 36,
-                                                bgcolor: deepOrange[500],
-                                            }}
-                                        >
-                                            {client?.avatar ? (
-                                                <img
-                                                    src={client?.avatar}
-                                                    alt={client?.username || "Avatar"}
-                                                    className="h-full w-full rounded-full object-cover"
-                                                />
-                                            ) : (
-                                                <span className="text-xl font-bold text-white">
-                                                    {client?.username?.charAt(0)?.toUpperCase() ||
-                                                        client?.name?.charAt(0)?.toUpperCase() ||
-                                                        "U"}
-                                                </span>
-                                            )}
-                                        </Avatar>
-                                    </IconButton>
-
-                                    <div className="hidden md:block">
-                                        <p className="text-xs text-gray-300">Hello,</p>
-                                        <p className="max-w-24 truncate lowercase text-sm font-bold">
-                                            @{client?.username}
-                                        </p>
-                                    </div>
-                                </div>
-                            </Tooltip>
-
-                            <Menu
-                                anchorEl={accountAnchorEl}
-                                id="account-menu"
-                                open={accountMenuOpen}
-                                onClose={handleAccountClose}
-                                slotProps={{
-                                    paper: {
-                                        elevation: 0,
-                                        sx: {
-                                            overflow: "visible",
-                                            filter: "drop-shadow(0px 2px 8px rgba(0,0,0,0.32))",
-                                            mt: 1.5,
-                                            minWidth: 200,
-                                            "&::before": {
-                                                content: '""',
-                                                display: "block",
-                                                position: "absolute",
-                                                top: 0,
-                                                right: 14,
-                                                width: 10,
-                                                height: 10,
-                                                bgcolor: "background.paper",
-                                                transform: "translateY(-50%) rotate(45deg)",
-                                                zIndex: 0,
-                                            },
-                                        },
-                                    },
-                                }}
-                                transformOrigin={{ horizontal: "right", vertical: "top" }}
-                                anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+                    {/* User Avatar */}
+                    {isAuthenticated && (
+                        <Tooltip title={client?.username || "Account"}>
+                            <button
+                                type="button"
+                                onClick={(event) =>
+                                    setAccountAnchorEl(event.currentTarget)
+                                }
+                                className="relative rounded-full"
+                                aria-label="Open account menu"
+                                aria-expanded={accountMenuOpen}
                             >
-                                <MenuItem onClick={handleGoToProfile}>
-                                    <ListItemIcon>
-                                        <User size={18} />
-                                    </ListItemIcon>
-                                    Profile
-                                </MenuItem>
-                                <MenuItem onClick={() => { handleAccountClose(); navigate("/HistoryOrder"); }}>
-                                    <ListItemIcon>
-                                        <ShoppingCart size={18} />
-                                    </ListItemIcon>
-                                    History Orders
-                                </MenuItem>
-                                <Divider />
+                                <Avatar
+                                    sx={{
+                                        width: 38,
+                                        height: 38,
+                                        bgcolor: deepOrange[500],
+                                        fontWeight: "bold",
+                                    }}
+                                >
+                                    {client?.avatar ? (
+                                        <img
+                                            src={client.avatar}
+                                            alt={client?.username || "Avatar"}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        (
+                                            client?.username?.charAt(0) ||
+                                            client?.name?.charAt(0) ||
+                                            "U"
+                                        ).toUpperCase()
+                                    )}
+                                </Avatar>
 
-                                <MenuItem onClick={handleLogout}>
-                                    <ListItemIcon>
-                                        <LogOut size={18} />
-                                    </ListItemIcon>
-                                    Logout
-                                </MenuItem>
-                            </Menu>
-                        </>
+                                {/* Online Indicator */}
+                                <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#131921] bg-green-400" />
+                            </button>
+                        </Tooltip>
+                    )}
+
+                    {/* Login */}
+                    {!isAuthenticated && (
+                        <button
+                            type="button"
+                            onClick={() => goTo("/login")}
+                            className="rounded-xl bg-[#febd69] px-4 py-2 text-sm font-bold text-gray-900 transition hover:bg-[#f3a847]"
+                        >
+                            Login
+                        </button>
                     )}
                 </div>
             </div>
 
-            {/* Mobile search - visible below md */}
-            <div className="px-4 pb-3 md:hidden">
-                <div className="flex h-10 overflow-hidden rounded-md">
-                    <input
-                        type="text"
-                        placeholder="Search products..."
-                        value={searchTerm}
-                        onChange={(event) => onSearchTermChange?.(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                                event.preventDefault();
-                                handleSearchSubmit();
-                            }
-                        }}
-                        className="w-full bg-white px-4 text-sm text-gray-800 outline-none"
-                    />
-                    <button
-                        type="button"
-                        onClick={handleSearchSubmit}
-                        className="flex w-12 items-center justify-center bg-[#febd69] text-gray-900"
-                    >
-                        <Search size={16} />
-                    </button>
+            {/* Search Panel */}
+            <div
+                className={`grid transition-all duration-300 ease-in-out ${
+                    searchOpen
+                        ? "grid-rows-[1fr] opacity-100"
+                        : "grid-rows-[0fr] opacity-0"
+                }`}
+            >
+                <div className="overflow-hidden">
+                    <div className="border-t border-white/10 bg-[#131921] px-4 py-4 sm:px-6">
+                        <form
+                            onSubmit={handleSearch}
+                            className="mx-auto flex max-w-2xl overflow-hidden rounded-xl border border-white/10 bg-white focus-within:border-[#febd69] focus-within:ring-2 focus-within:ring-[#febd69]/20"
+                        >
+                            <input
+                                type="search"
+                                autoFocus={searchOpen}
+                                placeholder="Search products..."
+                                value={searchTerm}
+                                onChange={(event) =>
+                                    onSearchTermChange?.(event.target.value)
+                                }
+                                className="h-12 w-full min-w-0 bg-transparent px-4 text-sm text-gray-900 outline-none placeholder:text-gray-400"
+                            />
+
+                            <button
+                                type="submit"
+                                className="flex w-14 shrink-0 items-center justify-center bg-[#febd69] text-gray-900 transition hover:bg-[#f3a847]"
+                            >
+                                <Search size={20} />
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
 
-            {/* Mobile/tablet dropdown menu (Nav) */}
-            {!token && menuOpen && (
-                <div className="border-t border-white/10 bg-[#232f3e] px-4 py-3 lg:hidden">
-                    <Nav onNavigate={() => setMenuOpen(false)} />
-                </div>
-            )}
+           
+            {/* Account Dropdown */}
+            <Menu
+                anchorEl={accountAnchorEl}
+                open={accountMenuOpen}
+                onClose={closeAccountMenu}
+                anchorOrigin={{
+                    horizontal: "right",
+                    vertical: "bottom",
+                }}
+                transformOrigin={{
+                    horizontal: "right",
+                    vertical: "top",
+                }}
+                slotProps={{
+                    paper: {
+                        sx: {
+                            mt: 1.5,
+                            minWidth: 200,
+                            borderRadius: "14px",
+                        },
+                    },
+                }}
+            >
+                <MenuItem
+                    onClick={() => {
+                        closeAccountMenu();
+                        navigate("/profile");
+                    }}
+                >
+                    <ListItemIcon>
+                        <User size={18} />
+                    </ListItemIcon>
+                    Profile
+                </MenuItem>
+
+                <MenuItem
+                    onClick={() => {
+                        closeAccountMenu();
+                        navigate("/HistoryOrder");
+                    }}
+                >
+                    <ListItemIcon>
+                        <Package size={18} />
+                    </ListItemIcon>
+                    History Orders
+                </MenuItem>
+
+                {isAdmin && (
+                    <MenuItem
+                        onClick={() => {
+                            closeAccountMenu();
+                            navigate("/admin");
+                        }}
+                    >
+                        <ListItemIcon>
+                            <Settings size={18} />
+                        </ListItemIcon>
+                        Admin
+                    </MenuItem>
+                )}
+
+                <Divider />
+
+                <MenuItem onClick={handleLogout} sx={{ color: "#dc2626" }}>
+                    <ListItemIcon>
+                        <LogOut size={18} color="#dc2626" />
+                    </ListItemIcon>
+                    Logout
+                </MenuItem>
+            </Menu>
         </header>
     );
 }

@@ -1,9 +1,25 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Cookies from "js-cookie";
 import { jwtDecode } from "jwt-decode";
 import Header from "../Component/Header";
 import Footer from "../section/Footer";
+import { normalizeOrderHistory } from "../utils/orderHistory";
+
+function normalizeCartPayload(payload) {
+    const source = payload?.data || payload?.cart || payload?.items || payload?.products || payload;
+
+    if (Array.isArray(source)) {
+        return source;
+    }
+    if (Array.isArray(source?.items)) {
+        return source.items;
+    }
+    if (Array.isArray(source?.products)) {
+        return source.products;
+    }
+    return [];
+}
 
 export default function HistoryOrder() {
     const navigate = useNavigate();
@@ -12,25 +28,12 @@ export default function HistoryOrder() {
     const [orders, setOrders] = useState([]);
     const [cartCount, setCartCount] = useState(0);
     const [productMap, setProductMap] = useState({});
+    const [ordersLoading, setOrdersLoading] = useState(true);
+    const [ordersError, setOrdersError] = useState("");
 
-    const normalizeCartPayload = (payload) => {
-        const source = payload?.data || payload?.cart || payload?.items || payload?.products || payload;
-
-        if (Array.isArray(source)) {
-            return source;
-        }
-        if (Array.isArray(source?.items)) {
-            return source.items;
-        }
-        if (Array.isArray(source?.products)) {
-            return source.products;
-        }
-        return [];
-    };
-
-    const fetchProductCatalog = async () => {
+    const fetchProductCatalog = useCallback(async () => {
         try {
-            const response = await fetch("http://localhost:8080/products/v1", {
+            const response = await fetch("/api/products/v1", {
                 headers: {
                     "Content-Type": "application/json",
                     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -40,7 +43,11 @@ export default function HistoryOrder() {
                 throw new Error("Failed to fetch product catalog");
             }
             const result = await response.json();
-            const products = result?.data || result?.product || result?.products || result;
+            const products = result?.data?.content
+                || result?.data
+                || result?.product
+                || result?.products
+                || result;
             const list = Array.isArray(products) ? products : [];
             const map = {};
             list.forEach((product) => {
@@ -51,11 +58,13 @@ export default function HistoryOrder() {
             console.error(error);
             setProductMap({});
         }
-    };
+    }, [token]);
 
-    const fetchOrderHistory = async (userId) => {
+    const fetchOrderHistory = useCallback(async (userId) => {
+        setOrdersLoading(true);
+        setOrdersError("");
         try {
-            const response = await fetch(`http://localhost:8080/orders/v1/${userId}/All`, {
+            const response = await fetch(`/api/orders/v1/${userId}/All`, {
                 headers: {
                     "Content-Type": "application/json",
                     Authorization: `Bearer ${token}`,
@@ -65,17 +74,23 @@ export default function HistoryOrder() {
                 throw new Error("Failed to fetch order history");
             }
             const result = await response.json();
-            const fetchedOrders = result?.data || result?.orders || result;
-            setOrders(Array.isArray(fetchedOrders) ? fetchedOrders : []);
+            const fetchedOrders = normalizeOrderHistory(result);
+            if (!fetchedOrders) {
+                throw new Error("The server returned an invalid order history");
+            }
+            setOrders(fetchedOrders);
         } catch (error) {
             console.error(error);
             setOrders([]);
+            setOrdersError("Could not load your order history. Please refresh the page.");
+        } finally {
+            setOrdersLoading(false);
         }
-    };
+    }, [token]);
 
-    const fetchCartCount = async (userId) => {
+    const fetchCartCount = useCallback(async (userId) => {
         try {
-            const response = await fetch(`http://localhost:8080/carts/v1/${userId}`, {
+            const response = await fetch(`/api/carts/v1/${userId}`, {
                 headers: {
                     "Content-Type": "application/json",
                     Authorization: `Bearer ${token}`,
@@ -90,7 +105,7 @@ export default function HistoryOrder() {
             console.error(error);
             setCartCount(0);
         }
-    };
+    }, [token]);
 
     useEffect(() => {
         if (!token) {
@@ -105,7 +120,7 @@ export default function HistoryOrder() {
 
             const getUser = async () => {
                 try {
-                    const response = await fetch(`http://localhost:8080/auth/v1/${userId}`, {
+                    const response = await fetch(`/api/auth/v1/${userId}`, {
                         headers: {
                             "Content-Type": "application/json",
                             Authorization: `Bearer ${token}`,
@@ -123,17 +138,23 @@ export default function HistoryOrder() {
             };
 
             getUser();
-            fetchCartCount(userId);
-            fetchProductCatalog();
-            fetchOrderHistory(userId);
+            Promise.resolve().then(() => {
+                fetchCartCount(userId);
+                fetchProductCatalog();
+                fetchOrderHistory(userId);
+            });
         } catch (error) {
             console.error("Invalid token:", error);
             Cookies.remove("token");
             navigate("/");
         }
-    }, [navigate, token]);
+    }, [fetchCartCount, fetchOrderHistory, fetchProductCatalog, navigate, token]);
 
     const statusStyles = {
+        "PENDING": "bg-amber-50 text-amber-700 border-amber-200",
+        "CONFIRMED": "bg-green-50 text-green-700 border-green-200",
+        "SHIPPED": "bg-blue-50 text-blue-700 border-blue-200",
+        "DELIVERED": "bg-green-50 text-green-700 border-green-200",
         "Under processing": "bg-amber-50 text-amber-700 border-amber-200",
         "Shipped": "bg-blue-50 text-blue-700 border-blue-200",
         "Delivered": "bg-green-50 text-green-700 border-green-200",
@@ -150,7 +171,17 @@ export default function HistoryOrder() {
                         {orders.length} order(s)
                     </p>
 
-                    {orders.length === 0 ? (
+                    {ordersError && (
+                        <p role="alert" className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                            {ordersError}
+                        </p>
+                    )}
+
+                    {ordersLoading ? (
+                        <p className="mt-8 rounded-2xl bg-white p-12 text-center text-gray-600">
+                            Loading your orders...
+                        </p>
+                    ) : orders.length === 0 ? (
                         <div className="mt-8 rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
                             <p className="text-lg font-medium text-gray-700">No orders yet</p>
                         </div>
@@ -159,6 +190,9 @@ export default function HistoryOrder() {
                             {orders.map((order, index) => {
                                 const products = Array.isArray(order?.products) ? order.products : [];
                                 const orderDate = order?.createdAt ? new Date(order.createdAt) : null;
+                                const orderStatus = order?.status || "PENDING";
+                                const orderStatusStyle =
+                                    statusStyles[orderStatus] || "bg-gray-50 text-gray-700 border-gray-200";
 
                                 return (
                                     <article
@@ -175,6 +209,9 @@ export default function HistoryOrder() {
                                                         {orderDate.toLocaleDateString()} {orderDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                                                     </p>
                                                 )}
+                                                <span className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${orderStatusStyle}`}>
+                                                    {orderStatus}
+                                                </span>
                                             </div>
                                             <div className="text-right">
                                                 <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -188,10 +225,13 @@ export default function HistoryOrder() {
 
                                         <div className="grid gap-3">
                                             {products.map((item, productIndex) => {
-                                                const productInfo = productMap[item?.id];
-                                                const badgeStyle =
-                                                    statusStyles[item?.status] ||
-                                                    "bg-gray-50 text-gray-700 border-gray-200";
+                                                const productInfo = { ...productMap[item?.id], ...item };
+                                                const productName = productInfo?.name
+                                                    || productInfo?.title
+                                                    || `Product ${item?.id?.slice(0, 8) || ""}`;
+                                                const productImage = Array.isArray(productInfo?.images)
+                                                    ? productInfo.images[0]
+                                                    : productInfo?.image;
 
                                                 return (
                                                     <div
@@ -199,25 +239,25 @@ export default function HistoryOrder() {
                                                         className="flex items-center gap-4"
                                                     >
                                                         <img
-                                                            src={productInfo?.images?.[0] || productInfo?.image}
-                                                            alt={productInfo?.title || productInfo?.name || "Product"}
+                                                            src={productImage}
+                                                            alt={productName}
                                                             className="h-16 w-16 shrink-0 rounded-lg border border-gray-200 bg-white object-contain p-2"
                                                         />
                                                         <div className="flex-1">
                                                             <p className="text-sm font-semibold text-gray-900">
-                                                                {productInfo?.title || productInfo?.name || `Product ${item?.id?.slice(0, 8)}`}
+                                                                {productName}
                                                             </p>
                                                             {productInfo?.price != null && (
                                                                 <p className="text-xs text-gray-500">
                                                                     ${Number(productInfo.price).toFixed(2)}
                                                                 </p>
                                                             )}
+                                                            {item?.quantity != null && (
+                                                                <p className="text-xs text-gray-500">
+                                                                    Quantity: {item.quantity}
+                                                                </p>
+                                                            )}
                                                         </div>
-                                                        <span
-                                                            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${badgeStyle}`}
-                                                        >
-                                                            {item?.status || "Unknown"}
-                                                        </span>
                                                     </div>
                                                 );
                                             })}

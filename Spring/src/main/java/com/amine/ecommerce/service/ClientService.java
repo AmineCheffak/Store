@@ -7,22 +7,31 @@ import com.amine.ecommerce.dto.client.Update;
 import com.amine.ecommerce.entities.Client;
 import com.amine.ecommerce.entities.Enums.Role;
 import com.amine.ecommerce.repository.ClientRepository;
+import com.amine.ecommerce.repository.CartRepository;
+import com.amine.ecommerce.repository.OrderRepository;
 import com.amine.ecommerce.response.CustomResponseException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ClientService  {
 
     @Autowired
     private ClientRepository clientRepository;
+    @Autowired
+    private CartRepository cartRepository;
+    @Autowired
+    private OrderRepository orderRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
@@ -56,6 +65,7 @@ public class ClientService  {
 
         Map<String,Object> customClaims = new HashMap<>();
         customClaims.put("userId",client.getId());
+        customClaims.put("role",client.getRole().name());
         return JwtHelper.generateToken(customClaims,client);
 
     }
@@ -84,5 +94,31 @@ public class ClientService  {
         return clientRepository.findById(id).orElseThrow(()->
                 CustomResponseException.ResourceNotFound("Client with id : " + id + " Not Found")
         );
+    }
+
+    public List<Client> findAll() {
+        return clientRepository.findAll();
+    }
+
+    public Client updateRole(UUID id, Role role, UUID authenticatedAdminId) {
+        if (id.equals(authenticatedAdminId)) {
+            throw new AccessDeniedException("You cannot change your own role");
+        }
+
+        Client client = findById(id);
+        client.setRole(role);
+        return clientRepository.save(client);
+    }
+
+    @Transactional
+    public void deleteClient(UUID id, UUID authenticatedAdminId) {
+        if (id.equals(authenticatedAdminId)) {
+            throw new AccessDeniedException("You cannot delete your own account");
+        }
+
+        Client client = findById(id);
+        cartRepository.deleteAll(cartRepository.findAllByClientId(id));
+        orderRepository.deleteAll(orderRepository.findAllByClientId(id));
+        clientRepository.delete(client);
     }
 }

@@ -24,4 +24,5 @@ public class CustomResponseException extends RuntimeException {
     public static Exception ResourceAlreadyExists(String productAlreadyExistsInCart) {
         return new CustomResponseException(409,productAlreadyExistsInCart);
     }
+
 }

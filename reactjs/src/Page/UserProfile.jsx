@@ -1,14 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Bell,
-  Box,
   Edit2,
-  KeyRound,
   LogOut,
-  Moon,
-  Settings,
   ShieldCheck,
-  Sun,
   UserRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -18,6 +12,7 @@ import Header from "../Component/Header";
 import Footer from "../section/Footer";
 import { Avatar } from "@mui/material";
 import { deepOrange } from "@mui/material/colors";
+import api, { getApiErrorMessage } from "../utils/api";
 
 
 const UserProfile = () => {
@@ -33,9 +28,14 @@ const UserProfile = () => {
   const navigate = useNavigate();
   const token = Cookies.get("token");
   const [client, setClient] = useState(null);
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const isDarkMode = true;
   const [activeTab, setActiveTab] = useState("profile");
   const [count, setCount] = useState(0);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState(null);
+  const [editError, setEditError] = useState("");
+  const [editSuccess, setEditSuccess] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const mockUserData = {
     fullName: "John Anderson",
     email: "john.anderson@example.com",
@@ -68,7 +68,7 @@ const UserProfile = () => {
 
       const getUser = async () => {
         try {
-          const response = await fetch(`http://localhost:8080/auth/v1/${userId}`, {
+          const response = await fetch(`/api/auth/v1/${userId}`, {
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${token}`,
@@ -89,7 +89,7 @@ const UserProfile = () => {
 
       const getCount = async () => {
         try {
-          const response = await fetch(`http://localhost:8080/carts/v1/${userId}/count`, {
+          const response = await fetch(`/api/carts/v1/${userId}/count`, {
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${token}`,
@@ -126,6 +126,56 @@ const UserProfile = () => {
   }, []);
 
   const currentUser = client || mockUserData;
+
+  const startEditing = () => {
+    if (!client) {
+      return;
+    }
+    setEditForm({
+      firstName: client.firstName || "",
+      lastName: client.lastName || "",
+      email: client.email || client.Email || "",
+      age: client.age ?? "",
+      address: client.address || client.addras || "",
+      avatar: client.avatar || client.Avatar || "",
+      phone: client.phone || "",
+      dateCreate: client.dateCreate || client.DateCreate || null,
+    });
+    setEditError("");
+    setEditSuccess("");
+    setIsEditing(true);
+  };
+
+  const handleProfileUpdate = async (event) => {
+    event.preventDefault();
+    if (!client?.id || !editForm) {
+      setEditError("Could not identify your account. Please sign in again.");
+      return;
+    }
+
+    setIsSaving(true);
+    setEditError("");
+    setEditSuccess("");
+    try {
+      const response = await api.put(`/auth/v1/${client.id}`, {
+        ...editForm,
+        age: Number(editForm.age),
+        address: editForm.address.trim() || null,
+        avatar: editForm.avatar.trim() || null,
+        phone: editForm.phone.trim() || null,
+      });
+      if (!response.data?.data) {
+        throw new Error("The server returned an invalid profile.");
+      }
+      setClient(response.data.data);
+      setIsEditing(false);
+      setEditSuccess("Your profile was updated.");
+    } catch (error) {
+      setEditError(getApiErrorMessage(error));
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const ProfileSection = ({ title, children }) => (
     <section className="mb-6 rounded-[28px] border border-gray-200 bg-white p-6 shadow-sm">
@@ -201,9 +251,15 @@ const UserProfile = () => {
                 </ProfileSection>
 
                 <div className="space-y-4">
-                  <button className="flex w-full items-center justify-center gap-2 rounded-full bg-[#ffd814] px-4 py-3 text-sm font-black text-[#131921] transition hover:bg-[#f7ca00]">
+                  <button
+                    type="button"
+                    onClick={startEditing}
+                    disabled={!client}
+                    className="flex w-full items-center justify-center gap-2 rounded-full bg-[#ffd814] px-4 py-3 text-sm font-black text-[#131921] transition hover:bg-[#f7ca00] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
                     <Edit2 size={15} /> Edit Profile
                   </button>
+                  {editSuccess && <p role="status" className="text-center text-sm text-green-700">{editSuccess}</p>}
                   <button 
                     onClick={deconnect}
                     className="flex w-full items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-600 transition hover:bg-red-100"
@@ -212,6 +268,119 @@ const UserProfile = () => {
                   </button>
                 </div>
               </aside>
+
+              {isEditing && editForm && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+                  <section
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="edit-profile-title"
+                    className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+                  >
+                    <h2 id="edit-profile-title" className="mb-5 text-xl font-bold text-[#131921]">
+                      Edit your profile
+                    </h2>
+                    {editError && (
+                      <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
+                        {editError}
+                      </p>
+                    )}
+                    <form onSubmit={handleProfileUpdate} className="space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="text-sm font-medium text-gray-700">
+                          First name
+                          <input
+                            required
+                            value={editForm.firstName}
+                            onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })}
+                            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                          />
+                        </label>
+                        <label className="text-sm font-medium text-gray-700">
+                          Last name
+                          <input
+                            required
+                            value={editForm.lastName}
+                            onChange={(event) => setEditForm({ ...editForm, lastName: event.target.value })}
+                            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                          />
+                        </label>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="text-sm font-medium text-gray-700">
+                          Email
+                          <input
+                            type="email"
+                            value={editForm.email}
+                            onChange={(event) => setEditForm({ ...editForm, email: event.target.value })}
+                            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                          />
+                        </label>
+                        <label className="text-sm font-medium text-gray-700">
+                          Age
+                          <input
+                            required
+                            type="number"
+                            min="13"
+                            max="120"
+                            value={editForm.age}
+                            onChange={(event) => setEditForm({ ...editForm, age: event.target.value })}
+                            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                          />
+                        </label>
+                      </div>
+                      <label className="block text-sm font-medium text-gray-700">
+                        Address
+                        <input
+                          minLength={3}
+                          maxLength={255}
+                          value={editForm.address}
+                          onChange={(event) => setEditForm({ ...editForm, address: event.target.value })}
+                          className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                        />
+                      </label>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="text-sm font-medium text-gray-700">
+                          Phone
+                          <input
+                            type="tel"
+                            pattern="[+]?[0-9]{9,15}"
+                            value={editForm.phone}
+                            onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })}
+                            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                          />
+                        </label>
+                        <label className="text-sm font-medium text-gray-700">
+                          Avatar URL
+                          <input
+                            type="url"
+                            maxLength={500}
+                            value={editForm.avatar}
+                            onChange={(event) => setEditForm({ ...editForm, avatar: event.target.value })}
+                            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex justify-end gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditing(false)}
+                          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSaving}
+                          className="rounded-md bg-[#131921] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                        >
+                          {isSaving ? "Saving…" : "Save changes"}
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                </div>
+              )}
 
               <div className="lg:col-span-2">
                 <ProfileSection title="Account Details">
