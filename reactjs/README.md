@@ -15,5 +15,15 @@ Note: This will impact Vite dev & build performances.
 
 ## Expanding the ESLint configuration
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
 # Store
+
+## UI components
+
+This Vite app uses Tailwind CSS v4 and TypeScript support for TSX components.
+Reusable shadcn-style components belong in `src/components/ui`; this is the
+configured UI alias (`@/components/ui`). Keeping primitives there makes them
+easy to reuse and lets the shadcn CLI add or update components consistently.
+
+The hero component demo is available at `/hero-demo`. To initialize shadcn in a
+fresh Vite project, run `npx shadcn@latest init` and configure the UI directory
+as `src/components/ui` and the stylesheet as `src/index.css`.

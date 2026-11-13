@@ -6,27 +6,25 @@ import {
   UserRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import Cookies from "js-cookie";
 import { jwtDecode } from "jwt-decode";
-import Header from "../Component/Header";
+import Header from "@/components/Header";
 import Footer from "../section/Footer";
 import { Avatar } from "@mui/material";
 import { deepOrange } from "@mui/material/colors";
 import api, { getApiErrorMessage } from "../utils/api";
+import useAuth from "@/hooks/useAuth";
+import useApiCache from "@/hooks/useApiCache";
 
 
 const UserProfile = () => {
-
+  const navigate = useNavigate();
+  const { token, logout } = useAuth();
+  const { invalidate } = useApiCache();
   function deconnect() {
-    Cookies.remove("token");
-    localStorage.removeItem("userId");
-    localStorage.removeItem("datelogin");
-    window.location.href = "/Login";
+    logout();
+    navigate("/Login");
   }
 
-
-  const navigate = useNavigate();
-  const token = Cookies.get("token");
   const [client, setClient] = useState(null);
   const isDarkMode = true;
   const [activeTab, setActiveTab] = useState("profile");
@@ -107,20 +105,22 @@ const UserProfile = () => {
           console.error(error);
         }
       };
-      getCount()
-      getUser();
+      void (async () => {
+        await getCount();
+        await getUser();
+      })();
     } catch (error) {
       console.error("Invalid token:", error);
-      Cookies.remove("token");
+      logout();
       navigate("/");
     }
-  }, [navigate, token]);
+  }, [logout, navigate, token]);
 
   const orders = useMemo(() => {
     try {
       const savedOrders = JSON.parse(localStorage.getItem("shoppingOrders") || "[]");
       return Array.isArray(savedOrders) ? savedOrders : [];
-    } catch (error) {
+    } catch {
       return [];
     }
   }, []);
@@ -168,6 +168,7 @@ const UserProfile = () => {
         throw new Error("The server returned an invalid profile.");
       }
       setClient(response.data.data);
+      invalidate(`profile:${client.id}`);
       setIsEditing(false);
       setEditSuccess("Your profile was updated.");
     } catch (error) {
@@ -178,17 +179,17 @@ const UserProfile = () => {
   };
 
   const ProfileSection = ({ title, children }) => (
-    <section className="mb-6 rounded-[28px] border border-gray-200 bg-white p-6 shadow-sm">
-      <h2 className="mb-4 text-xl font-bold text-[#131921]">{title}</h2>
+    <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <h2 className="mb-4 text-xl font-semibold text-zinc-950">{title}</h2>
       {children}
     </section>
   );
 
   const NavigationTabs = () => (
-    <div className="mb-6 flex gap-2 border-b border-gray-200">
+    <div className="mb-6 flex gap-2 border-b border-zinc-200">
       <button
         onClick={() => setActiveTab("profile")}
-        className={`px-5 py-3 -mb-px text-sm font-bold transition ${activeTab === "profile" ? "border-b-2 border-[#fcd200] text-[#131921]" : "text-gray-600 hover:text-[#131921]"}`}
+        className={`px-5 py-3 -mb-px text-sm font-medium transition ${activeTab === "profile" ? "border-b-2 border-zinc-950 text-zinc-950" : "text-zinc-500 hover:text-zinc-950"}`}
       >
         <div className="flex items-center gap-2">
           <UserRound size={16} />
@@ -201,7 +202,7 @@ const UserProfile = () => {
   return (
     <>
       <Header token={token} client={client} orderCount={orders.length} />
-      <main className={`min-h-screen pt-24 ${isDarkMode ? "dark" : ""}`}>
+      <main className={`min-h-screen bg-zinc-50 pt-24 ${isDarkMode ? "dark" : ""}`}>
         <div className="mx-auto max-w-7xl px-4 py-8 md:px-8">
 
           <NavigationTabs />
@@ -232,20 +233,23 @@ const UserProfile = () => {
                         )}
                       </Avatar>
                     </div>
-                    <h3 className="mt-4 text-lg lowercase font-base text-[#131921]">
-                      {"@"+currentUser?.username || currentUser?.name || currentUser?.username || "User"}
+                    <h3 className="mt-4 text-lg lowercase font-base text-zinc-950">
+                      {currentUser?.username
+                        ? `@${currentUser.username}`
+                        : currentUser?.name || "User"
+                      }
                     </h3>
-                    <p className="text-sm font-semibold text-gray-500">{currentUser?.role || "Customer"}</p>
+                    <p className="text-sm font-medium text-zinc-500">{currentUser?.role || "Customer"}</p>
                   </div>
 
                   <div className="mt-6 space-y-4">
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wide text-gray-500">Email</label>
+                      <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Email</div>
                       <p className="mt-1 text-sm font-base lowercase text-gray-800">{currentUser?.email || "-"}</p>
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wide text-gray-500">Phone</label>
-                      <p className="mt-1 text-sm font-base lowercase text-gray-800">{currentUser?.phone || currentUser?.phone || "-"}</p>
+                      <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Phone</div>
+                      <p className="mt-1 text-sm font-base lowercase text-gray-800">{currentUser?.phone || "-"}</p>
                     </div>
                   </div>
                 </ProfileSection>
@@ -255,14 +259,14 @@ const UserProfile = () => {
                     type="button"
                     onClick={startEditing}
                     disabled={!client}
-                    className="flex w-full items-center justify-center gap-2 rounded-full bg-[#ffd814] px-4 py-3 text-sm font-black text-[#131921] transition hover:bg-[#f7ca00] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex w-full items-center justify-center gap-2 rounded-md bg-zinc-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Edit2 size={15} /> Edit Profile
                   </button>
                   {editSuccess && <p role="status" className="text-center text-sm text-green-700">{editSuccess}</p>}
                   <button 
                     onClick={deconnect}
-                    className="flex w-full items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-600 transition hover:bg-red-100"
+                    className="flex w-full items-center justify-center gap-2 rounded-md border border-zinc-200 bg-white px-4 py-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950"
                   >
                     <LogOut size={15} /> Logout
                   </button>
@@ -275,9 +279,9 @@ const UserProfile = () => {
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="edit-profile-title"
-                    className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+                    className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
                   >
-                    <h2 id="edit-profile-title" className="mb-5 text-xl font-bold text-[#131921]">
+                    <h2 id="edit-profile-title" className="mb-5 text-xl font-semibold text-zinc-950">
                       Edit your profile
                     </h2>
                     {editError && (
@@ -287,7 +291,7 @@ const UserProfile = () => {
                     )}
                     <form onSubmit={handleProfileUpdate} className="space-y-4">
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <label className="text-sm font-medium text-gray-700">
+                        <div className="text-sm font-medium text-gray-700">
                           First name
                           <input
                             required
@@ -295,8 +299,8 @@ const UserProfile = () => {
                             onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })}
                             className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
                           />
-                        </label>
-                        <label className="text-sm font-medium text-gray-700">
+                        </div>
+                        <div className="text-sm font-medium text-gray-700">
                           Last name
                           <input
                             required
@@ -304,7 +308,7 @@ const UserProfile = () => {
                             onChange={(event) => setEditForm({ ...editForm, lastName: event.target.value })}
                             className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
                           />
-                        </label>
+                        </div>
                       </div>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <label className="text-sm font-medium text-gray-700">
@@ -365,14 +369,14 @@ const UserProfile = () => {
                         <button
                           type="button"
                           onClick={() => setIsEditing(false)}
-                          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700"
+                          className="rounded-md border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={isSaving}
-                          className="rounded-md bg-[#131921] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                          className="rounded-md bg-zinc-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-60"
                         >
                           {isSaving ? "Saving…" : "Save changes"}
                         </button>
@@ -386,13 +390,13 @@ const UserProfile = () => {
                 <ProfileSection title="Account Details">
                   <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wide text-gray-500">Username</label>
+                      <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Username</div>
                       <p className="mt-1 font-base text-gray-900 lowercase text-base">
-                        {"@"+currentUser?.username || "-" || currentUser?.username || "-"}
+                        {currentUser?.username ? `@${currentUser.username}` : "-"}
                       </p>
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wide text-gray-500">Account Created</label>
+                      <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Account Created</div>
                       <p className="mt-1 text-sm font-base text-gray-900">
                         {currentUser?.dateCreate
                           ? new Date(currentUser.dateCreate).toLocaleDateString("en-GB").replaceAll("/", "-")
@@ -400,11 +404,11 @@ const UserProfile = () => {
                       </p>
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wide text-gray-500">Last Login</label>
+                      <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Last Login</div>
                       <p className="mt-1 text-sm font-base text-gray-900">{localStorage.getItem("datelogin") || "-"}</p>
                     </div>
                     <div>
-                      <label className="text-xs font-bold uppercase tracking-wide text-gray-500">Total Items Managed</label>
+                      <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Total Items Managed</div>
                       <p className="mt-1 text-sm font-base text-gray-900">{count.data}</p>
                     </div>
                   </div>
@@ -415,10 +419,10 @@ const UserProfile = () => {
                     {(currentUser?.recentInteractions || mockUserData.recentInteractions).map((interaction) => (
                       <div
                         key={interaction.id}
-                        className="flex items-center justify-between rounded-2xl border border-gray-100 bg-[#f8fafc] p-4"
+                        className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 p-4"
                       >
                         <div>
-                          <h4 className="font-black text-[#131921]">{interaction.action}</h4>
+                          <h4 className="font-medium text-zinc-950">{interaction.action}</h4>
                           <p className="text-sm text-gray-500">{interaction.item}</p>
                         </div>
                         <span className="text-xs font-bold text-gray-500">{interaction.date}</span>
@@ -431,31 +435,31 @@ const UserProfile = () => {
               </div>
             </div>
           ) : (
-            <section className="rounded-[30px] border border-gray-200 bg-white p-8 shadow-sm">
+            <section className="rounded-xl border border-zinc-200 bg-white p-8 shadow-sm">
               <div className="mb-6 flex items-center gap-3">
-                <ShieldCheck className="h-7 w-7 text-[#fcd200]" />
-                <h2 className="text-2xl font-black text-[#131921]">Account Settings</h2>
+                <ShieldCheck className="h-7 w-7 text-zinc-700" />
+                <h2 className="text-2xl font-semibold text-zinc-950">Account Settings</h2>
               </div>
               <div className="space-y-6">
-                <div className="flex items-center justify-between rounded-2xl border border-gray-200 bg-[#f8fafc] p-4">
+                <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 p-4">
                   <div>
-                    <h3 className="font-black text-[#131921]">Two-Factor Authentication</h3>
+                    <h3 className="font-medium text-zinc-950">Two-Factor Authentication</h3>
                     <p className="text-sm text-gray-600">Add an extra layer of security to your account</p>
                   </div>
-                  <label className="relative inline-flex cursor-pointer items-center">
+                  <div className="relative inline-flex cursor-pointer items-center">
                     <input type="checkbox" className="peer sr-only" />
-                    <div className="h-6 w-11 rounded-full bg-gray-200 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-[#ffd814] peer-checked:after:translate-x-full peer-checked:after:border-white"></div>
-                  </label>
+                    <div className="h-6 w-11 rounded-full bg-gray-200 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-zinc-950 peer-checked:after:translate-x-full peer-checked:after:border-white"></div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between rounded-2xl border border-gray-200 bg-[#f8fafc] p-4">
+                <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 p-4">
                   <div>
-                    <h3 className="font-black text-[#131921]">Email Notifications</h3>
+                    <h3 className="font-medium text-zinc-950">Email Notifications</h3>
                     <p className="text-sm text-gray-600">Receive email updates about your inventory</p>
                   </div>
-                  <label className="relative inline-flex cursor-pointer items-center">
+                  <div className="relative inline-flex cursor-pointer items-center">
                     <input type="checkbox" className="peer sr-only" checked />
-                    <div className="h-6 w-11 rounded-full bg-gray-200 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-[#ffd814] peer-checked:after:translate-x-full peer-checked:after:border-white"></div>
-                  </label>
+                    <div className="h-6 w-11 rounded-full bg-gray-200 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-zinc-950 peer-checked:after:translate-x-full peer-checked:after:border-white"></div>
+                  </div>
                 </div>
               </div>
             </section>

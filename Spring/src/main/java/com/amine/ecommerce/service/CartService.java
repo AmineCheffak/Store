@@ -22,12 +22,20 @@ import java.util.UUID;
 public class CartService {
 
 
-    @Autowired
-    CartRepository CartRepository;
-    @Autowired
-    ProductRepository ProductRepository;
-    @Autowired
-    ClientRepository ClientRepository;
+    private final CartRepository CartRepository;
+    private final ProductRepository ProductRepository;
+    private final ClientRepository ClientRepository;
+
+    public CartService(
+            CartRepository CartRepository,
+            ProductRepository ProductRepository,
+            ClientRepository ClientRepository
+    ){
+        this.CartRepository = CartRepository;
+        this.ProductRepository = ProductRepository;
+        this.ClientRepository = ClientRepository;
+    }
+
 
     @SneakyThrows
     public CartResponse Create(CreateCart request) {

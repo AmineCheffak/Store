@@ -26,18 +26,31 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ClientService  {
 
-    @Autowired
-    private ClientRepository clientRepository;
-    @Autowired
-    private CartRepository cartRepository;
-    @Autowired
-    private OrderRepository orderRepository;
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-    @Autowired
-    private AuthenticationManager AuthenticationManager;
-    @Autowired
-    private JwtHelper JwtHelper;
+    private final ClientRepository clientRepository;
+    private final CartRepository cartRepository;
+    private final OrderRepository orderRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager AuthenticationManager;
+    private final JwtHelper JwtHelper;
+
+    public ClientService(
+            ClientRepository clientRepository,
+            CartRepository cartRepository,
+            OrderRepository orderRepository,
+            PasswordEncoder passwordEncoder,
+            AuthenticationManager AuthenticationManager,
+            JwtHelper JwtHelper
+    ){
+
+        this.AuthenticationManager = AuthenticationManager;
+        this.cartRepository = cartRepository;
+        this.clientRepository = clientRepository;
+        this.orderRepository = orderRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.JwtHelper = JwtHelper;
+    }
+
+
 
     public Client createClient(CreateClient request) {
 
@@ -80,11 +93,15 @@ public class ClientService  {
         client.setAddras(request.address());
         client.setFirstName(request.firstName());
         client.setLastName(request.lastName());
-        client.setAge(request.age());
+        if (request.age() != null) {
+            client.setAge(request.age());
+        }
         client.setAvatar(request.avatar());
         client.setEmail(request.email());
         client.setPhone(request.phone());
-        client.setDateCreate(request.dateCreate());
+        if (request.dateCreate() != null) {
+            client.setDateCreate(request.dateCreate());
+        }
 
         return clientRepository.save(client);
     }

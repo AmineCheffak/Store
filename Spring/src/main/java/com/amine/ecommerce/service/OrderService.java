@@ -22,15 +22,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderService {
 
 
-    @Autowired
-    private OrderRepository OrderRepository;
+    private final OrderRepository OrderRepository;
 
-    @Autowired
-    private ProductRepository ProductRepository;
+    private final ProductRepository ProductRepository;
 
-    @Autowired
-    private ClientRepository ClientRepository;
+    private final ClientRepository ClientRepository;
 
+
+    public  OrderService (
+            OrderRepository OrderRepository,
+            ProductRepository ProductRepository,
+            ClientRepository ClientRepository
+    ) {
+        this.ClientRepository = ClientRepository;
+        this.ProductRepository = ProductRepository;
+        this.OrderRepository = OrderRepository;
+    }
 
     @Transactional
     public Order CreateOneOrder(CreateOrder request) {
@@ -98,6 +105,31 @@ public class OrderService {
 
         return OrderRepository.save(order);
     }
+
+
+    @Transactional
+    public Order cancelOrder(UUID id) {
+        Order order = findById(id);
+
+        if (!"PENDING".equalsIgnoreCase(order.getStatus())
+                && !"CONFIRMED".equalsIgnoreCase(order.getStatus())) {
+            throw CustomResponseException.ResourceNotFound(
+                    "This order cannot be cancelled because it is already shipped or delivered"
+            );
+        }
+
+        // Restore product stock
+        for (Product product : order.getProducts()) {
+            product.setStock(product.getStock() + 1);
+        }
+
+        ProductRepository.saveAll(order.getProducts());
+
+        order.setStatus("CANCELLED");
+
+        return OrderRepository.save(order);
+    }
+
     public List<Order> findAllOrder() {
         return OrderRepository.findAll();
     }

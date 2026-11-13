@@ -22,9 +22,10 @@ public class CartController {
 
 
 
-    @Autowired
-    CartService CartService;
-
+    private final CartService CartService;
+    public CartController(CartService cartService){
+        this.CartService = cartService;
+    }
 
     @PostMapping
     public ResponseEntity<GlobalResponse<CartResponse>> Create(@Valid @RequestBody CreateCart request){

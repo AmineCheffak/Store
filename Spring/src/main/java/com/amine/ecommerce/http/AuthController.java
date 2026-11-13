@@ -23,9 +23,12 @@ import java.util.List;
 @RequestMapping("/auth/v1")
 public class AuthController {
 
-    @Autowired
-    private ClientService clientService;
+    private final ClientService clientService;
 
+
+    public AuthController(ClientService clientService){
+        this.clientService = clientService;
+    }
     @GetMapping({"", "/"})
     public ResponseEntity<GlobalResponse<List<ClientSummary>>> findAll() {
         List<ClientSummary> clients = clientService.findAll().stream()

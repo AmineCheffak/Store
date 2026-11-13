@@ -19,9 +19,11 @@ import java.util.UUID;
 @RequestMapping("/orders/v1")
 public class OrderController {
 
-    @Autowired
-    private OrderService orderService;
+    private final OrderService orderService;
 
+    public OrderController(OrderService orderService){
+        this.orderService = orderService;
+    }
     @PostMapping
     public ResponseEntity<GlobalResponse<Order>> create(@Valid @RequestBody CreateOrder request) {
         Order order = orderService.CreateOneOrder(request);
@@ -61,7 +63,17 @@ public class OrderController {
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
+    @PutMapping("/{id}/cancel")
+    public ResponseEntity<GlobalResponse<Order>> cancelOrder(
+            @PathVariable UUID id
+    ) {
+        Order order = orderService.cancelOrder(id);
 
+        return new ResponseEntity<>(
+                new GlobalResponse<>(order),
+                HttpStatus.OK
+        );
+    }
     @GetMapping("/{id}/All")
     public ResponseEntity<GlobalResponse<List<OrderResponse>>> findAllOrder(@PathVariable UUID id) {
         return new ResponseEntity<>(new GlobalResponse<>(orderService.findAllOrderId(id)), HttpStatus.OK);

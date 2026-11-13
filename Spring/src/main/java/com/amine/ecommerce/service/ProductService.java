@@ -16,9 +16,10 @@ import org.springframework.data.domain.PageRequest;
 @Service
 public class ProductService {
 
-    @Autowired
-    private ProductRepository ProductRepository;
-
+    private final ProductRepository ProductRepository;
+    public ProductService(ProductRepository ProductRepository){
+        this.ProductRepository = ProductRepository;
+    }
 
 
 

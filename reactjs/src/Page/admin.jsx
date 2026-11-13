@@ -7,15 +7,16 @@ import {
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../utils/api";
 import { fetchList, getImageList, matchesSearch } from "../utils/Adminhelpers";
-import ProductsTable from "./admin/components/ProductsTable";
-import ProductForm from "./admin/components/ProductForm";
-import OrdersTable from "./admin/components/OrdersTable";
-import OrderDetailsModal from "./admin/components/OrderDetailsModal";
-import ProductDetailsModal from "./admin/components/ProductDetailsModal";
-import ClientsTable from "./admin/components/ClientsTable";
-import AdminSidebar from "./admin/components/AdminSidebar";
-import AdminOverview from "./admin/components/AdminOverview";
-import { getTotalRevenue, groupCount, lastSevenDays } from "./admin/components/dashboardData";
+import ProductsTable from "@/components/admin/ProductsTable";
+import ProductForm from "@/components/admin/ProductForm";
+import OrdersTable from "@/components/admin/OrdersTable";
+import OrderDetailsModal from "@/components/admin/OrderDetailsModal";
+import ProductDetailsModal from "@/components/admin/ProductDetailsModal";
+import ClientsTable from "@/components/admin/ClientsTable";
+import AdminSidebar from "@/components/admin/AdminSidebar";
+import AdminOverview from "@/components/admin/AdminOverview";
+import { getTotalRevenue, groupCount, lastSevenDays } from "@/components/admin/dashboardData";
+import useApiCache from "@/hooks/useApiCache";
 
 const emptyForm = {
     name: "",
@@ -57,6 +58,7 @@ async function fetchAllProducts() {
 }
 
 export default function Admin() {
+    const { invalidate } = useApiCache();
     const [activeTab, setActiveTab] = useState("overview");
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [products, setProducts] = useState([]);
@@ -265,13 +267,13 @@ export default function Admin() {
         }
     };
 
-    const handleTabChange = (tab) => {
+    const handleTabChange = async (tab) => {
         setActiveTab(tab);
         setSidebarOpen(false);
         if (tab === "orders") {
-            loadOrders();
+            await loadOrders();
         } else if (tab === "clients") {
-            loadClients();
+            await loadClients();
         }
     };
 
@@ -320,6 +322,7 @@ export default function Admin() {
             } else {
                 await api.post("/products/v1", product);
             }
+            invalidate("products:");
             resetForm();
             await loadProducts();
         } catch (error) {
@@ -337,6 +340,7 @@ export default function Admin() {
         setProductsError("");
         try {
             await api.delete(`/products/v1/${product.id}`);
+            invalidate("products:");
             if (editingProductId === product.id) {
                 resetForm();
             }
@@ -354,7 +358,7 @@ export default function Admin() {
     /* ---------- UI ---------- */
 
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="min-h-screen bg-zinc-50">
             <AdminSidebar
                 tabs={TABS}
                 activeTab={activeTab}
@@ -369,8 +373,8 @@ export default function Admin() {
             <main className="px-4 pb-16 pt-20 sm:px-6 lg:pl-72 lg:pr-8 lg:pt-8">
                 <div className="mx-auto max-w-7xl">
                     <header className="mb-8">
-                        <h1 className="text-2xl font-semibold text-[#131921] sm:text-3xl">{currentTab.title}</h1>
-                        <p className="mt-1.5 text-sm text-gray-500">{currentTab.subtitle}</p>
+                        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">{currentTab.title}</h1>
+                        <p className="mt-1.5 text-sm text-zinc-500">{currentTab.subtitle}</p>
                     </header>
 
                     {activeTab === "overview" && (
