@@ -2,10 +2,10 @@ services:
   db:
     image: mariadb:11.4
     environment:
-      MARIADB_DATABASE: ecommerces
-      MARIADB_USER: ${DB_USERNAME:-ecommerce}
-      MARIADB_PASSWORD: ${DB_PASSWORD:-ecommerce_dev_password}
-      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_dev_password}
+      MARIADB_DATABASE: store_local
+      MARIADB_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
     volumes:
       - mariadb_data:/var/lib/mysql
     healthcheck:
@@ -21,9 +21,10 @@ services:
       context: ./Spring
       dockerfile: Dockerfile
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/ecommerces
-      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-ecommerce}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-ecommerce_dev_password}
+      SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/store_local
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_SHOW_SQL: "false"
     depends_on:
