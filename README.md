@@ -1,180 +1,342 @@
-#  Store - E-Commerce Application
+# Store — Full-Stack E-Commerce Platform
 
-Store is a full-stack e-commerce application built with a modern web architecture.
-The project is divided into a Spring Boot backend and a React.js frontend.
+A full-stack e-commerce application with a **React 19 + Vite** frontend, **Spring Boot 3.4** REST API, and **MariaDB** database. The repository includes Dockerfiles and a Docker Compose setup for local deployment.
 
----
+> **Project status:** Core shopping features are implemented, including product browsing, authentication, cart management, and order management. A payment gateway is not currently documented as implemented.
 
-## echnologies
+## Table of contents
 
-### Backend
+- [Features](#features)
+- [Technology stack](#technology-stack)
+- [Architecture](#architecture)
+- [Repository structure](#repository-structure)
+- [Run with Docker Compose](#run-with-docker-compose-recommended)
+- [Run locally without Docker](#run-locally-without-docker)
+- [Application URLs](#application-urls)
+- [API overview](#api-overview)
+- [Configuration](#configuration)
+- [Useful commands](#useful-commands)
+- [Documentation](#documentation)
+- [Security notes](#security-notes)
 
-- Java
-- Spring Boot
-- Spring Security
-- Spring Data JPA
-- Hibernate
-- JWT (JSON Web Token)
-- Maven
-- MariaDB
+## Features
 
-### Frontend
+### Storefront
+- Browse products with pagination.
+- View product details.
+- Search products and filter by category.
+- Register and sign in.
+- Manage a shopping cart.
+- Create orders and view order history.
 
-- React.js
-- JavaScript
-- Tailwind CSS
+### Administration and order management
+- Create, update, and delete products (admin).
+- Manage customer accounts and roles (admin).
+- Review orders, confirm them, and update their status (admin).
+- Cancel eligible orders; the backend restores stock when an order is cancelled.
 
-### Database
+### Backend capabilities
+- REST API built with Spring MVC.
+- Persistence with Spring Data JPA and Hibernate.
+- JWT-based authentication and role-based authorization.
+- Password hashing with BCrypt.
+- Request validation and centralized API response/error handling.
+- Dockerized backend and frontend.
 
-- MariaDB
-- JPA / Hibernate for ORM
+## Technology stack
 
----
+| Area | Technologies |
+| --- | --- |
+| Backend | Java 21, Spring Boot 3.4.5, Spring MVC |
+| Security | Spring Security, JWT (JJWT 0.12.6), BCrypt |
+| Persistence | Spring Data JPA, Hibernate |
+| Database | MariaDB 11.4 |
+| Frontend | React 19, JavaScript, React Router |
+| Build tools | Maven Wrapper, npm, Vite 8 |
+| Styling and UI | Tailwind CSS 4, Material UI |
+| Deployment | Docker, Docker Compose, Nginx |
 
-# Project Architecture
+## Architecture
 
-The backend follows a layered architecture based on separation of responsibilities.
+The frontend communicates with the Spring Boot REST API. In the Docker setup, Nginx serves the built React application and forwards requests under `/api/` to the backend container. The backend uses a layered architecture:
 
 ```text
-Client / React.js
-       │
-       │ HTTP / REST API
-       ▼
-┌──────────────────────┐
-│     Controllers      │
-│   (HTTP Layer)       │
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│       Services       │
-│   (Business Logic)   │
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│     Repositories     │
-│   (Data Access)      │
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│    JPA / Hibernate   │
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│       MariaDB        │
-└──────────────────────┘
+Browser
+  |
+  v
+React application (Vite build)
+  |
+  | /api/*
+  v
+Nginx reverse proxy
+  |
+  v
+Spring Boot REST API
+  |
+  +--> Controllers (HTTP endpoints)
+  |
+  +--> Services (business rules)
+  |
+  +--> Repositories (data access)
+  |
+  v
+Spring Data JPA / Hibernate
+  |
+  v
+MariaDB
 ```
-# Spring
+
+### Backend layers
+
+| Package | Responsibility |
+| --- | --- |
+| `Config` | JWT filter, token helper, Spring Security configuration |
+| `dto` | Request and response data-transfer objects |
+| `entities` | JPA entities such as Client, Product, Cart, and Order |
+| `http` | REST controllers |
+| `repository` | Spring Data repositories |
+| `service` | Business logic |
+| `response` | Shared response and exception handling |
+
+### Main domain entities
+
+- **Client:** account details, password hash, and role (`USER` or `ADMIN`).
+- **Product:** name, description, category, price, stock, and image URLs.
+- **Cart:** associates a client with a product. A client cannot have duplicate entries for the same product.
+- **Order:** associates a client with products, total price, creation date, and status.
+
+## Repository structure
+
 ```text
-com.amine.ecommerce
-│
-├── Config/
-│   ├── JwtAuthFilter.java
-│   ├── JwtHelper.java
-│   └── SecurityConfig.java
-│
-├── dto/
-│   ├── client/
-│   │   ├── CreateClient.java
-│   │   ├── LoginRequest.java
-│   │   └── Update.java
-│   │
-│   ├── order/
-│   │   ├── CartResponse.java
-│   │   ├── CreateCart.java
-│   │   ├── CreateOrder.java
-│   │   └── OrderResponse.java
-│   │
-│   └── product/
-│
-├── entities/
-│   ├── Enums/
-│   ├── Cart.java
-│   ├── Client.java
-│   ├── Order.java
-│   └── Product.java
-│
-├── http/
-│   ├── AuthController.java
-│   ├── CartController.java
-│   ├── OrderController.java
-│   └── ProductController.java
-│
-├── repository/
-│   ├── CartRepository.java
-│   ├── ClientRepository.java
-│   ├── OrderRepository.java
-│   └── ProductRepository.java
-│
-├── response/
-│   ├── CustomResponseException.java
-│   ├── GlobalExceptionResponse.java
-│   └── GlobalResponse.java
-│
-├── service/
-│   ├── CartService.java
-│   ├── ClientDetailsServiceImpl.java
-│   ├── ClientService.java
-│   ├── OrderService.java
-│   └── ProductService.java
-│
-└── EcommerceApplication.java
-
+Store/
+├── Spring/
+│   ├── src/main/java/com/amine/ecommerce/
+│   │   ├── Config/
+│   │   ├── dto/
+│   │   ├── entities/
+│   │   ├── http/
+│   │   ├── repository/
+│   │   ├── response/
+│   │   └── service/
+│   ├── src/main/resources/
+│   ├── Dockerfile
+│   └── pom.xml
+├── reactjs/
+│   ├── src/
+│   │   ├── Page/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── hooks/
+│   │   ├── section/
+│   │   └── utils/
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── package.json
+├── docker-compose.yml
+└── README.md
 ```
-#  Frontend Structure
 
-The frontend is developed using **React.js** and is organized into reusable components, pages, and sections.
+## Run with Docker Compose (recommended)
 
-The main frontend source code is located inside:
-# Reactjs
+### Prerequisites
+
+Install:
+- Git
+- Docker Engine
+- Docker Compose plugin
+
+Check that Docker is available:
+
+```bash
+docker --version
+docker compose version
+```
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/AmineCheffak/Store.git
+cd Store
+```
+
+### 2. Configure environment variables
+
+The Compose file provides development defaults so the project can be started without creating an environment file. For a safer local setup, create a `.env` file in the repository root:
+
+```dotenv
+DB_USERNAME=ecommerce
+DB_PASSWORD=replace_with_a_strong_local_password
+DB_ROOT_PASSWORD=replace_with_a_strong_root_password
+```
+
+Do not commit your real `.env` file. Use unique credentials for every environment.
+
+### 3. Build and start the containers
+
+```bash
+docker compose up --build -d
+```
+
+Compose starts:
+- `db`: MariaDB 11.4, with a persistent named volume.
+- `backend`: Spring Boot API on container port 8080.
+- `frontend`: Nginx serving the production React build on container port 80.
+
+The backend waits for the database health check before starting.
+
+### 4. Check container status and logs
+
+```bash
+docker compose ps
+docker compose logs -f backend
+```
+
+To inspect all services:
+
+```bash
+docker compose logs -f
+```
+
+### 5. Open the application
+
+Visit [http://localhost](http://localhost) in your browser. The frontend sends API requests through Nginx at `/api`.
+
+### Stop the application
+
+```bash
+docker compose down
+```
+
+This stops and removes the containers but keeps the MariaDB named volume. **Do not use `docker compose down -v` unless you intentionally want to delete the persisted database data.**
+
+## Run locally without Docker
+
+This option is useful when developing the frontend and backend separately.
+
+### Prerequisites
+
+- Java 21
+- Node.js and npm
+- MariaDB 11.4 (or a compatible MariaDB server)
+
+### 1. Create the database
+
+Create the database configured for this project:
+
+```sql
+CREATE DATABASE ecommerces;
+```
+
+Create a database user and grant it access, or use an existing local development account.
+
+### 2. Configure the backend
+
+The backend configuration is in `Spring/src/main/resources/application.properties`. Supply your local database URL, username, password, and a private JWT signing secret through environment variables or a local-only configuration. Never publish credentials or signing secrets.
+
+The expected JDBC URL for a local MariaDB instance is:
+
 ```text
-
-reactjs/src/
-src/
-│
-├── assets/
-│
-├── Component/
-│   ├── Button.jsx
-│   ├── Cart.jsx
-│   ├── Header.jsx
-│   ├── login-form.jsx
-│   ├── Nav.jsx
-│   └── SignUp-form.jsx
-│
-├── Page/
-│   ├── admin.jsx
-│   ├── Carts.jsx
-│   ├── Description.jsx
-│   ├── HistoryOrder.jsx
-│   ├── Home.jsx
-│   ├── Login.jsx
-│   ├── SignUp.jsx
-│   └── UserProfile.jsx
-│
-├── section/
-│   ├── About.jsx
-│   ├── Banner.jsx
-│   └── Footer.jsx
-│
-├── App.jsx
-├── index.css
-└── main.jsx
-
-
+jdbc:mariadb://localhost:3306/ecommerces
 ```
-#application.properties
+
+### 3. Start the backend
+
+```bash
+cd Spring
+chmod +x mvnw
+./mvnw spring-boot:run
 ```
-spring.application.name=Ecommerce
-spring.datasource.url=jdbc:mariadb://localhost:3306/ecommerce
-spring.datasource.username=root
-spring.datasource.password=root123
 
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.format_sql=true
+The API listens on port `8080` by default.
 
-jwt.secret=kFXSUN+VcIJUeBFCBxPvnHdHRtMjWxZSncTmvR6CKyw=
+### 4. Start the frontend
+
+Open a second terminal:
+
+```bash
+cd reactjs
+npm install
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). The Vite development proxy forwards `/api` requests to `http://localhost:8080` and removes the `/api` prefix before forwarding.
+
+## Application URLs
+
+| Component | URL |
+| --- | --- |
+| Docker frontend | [http://localhost](http://localhost) |
+| Vite development frontend | [http://localhost:5173](http://localhost:5173) |
+| Backend API (direct) | [http://localhost:8080](http://localhost:8080) |
+| Products endpoint (direct) | `http://localhost:8080/products/v1?page=0&size=5` |
+
+## API overview
+
+The API base path is the Spring Boot server. Main resource groups:
+
+| Resource | Base path | Purpose |
+| --- | --- | --- |
+| Authentication and users | `/auth/v1` | Register, login, and account administration |
+| Products | `/products/v1` | Browse, search, and manage products |
+| Cart | `/carts/v1` | Add, list, count, and remove cart entries |
+| Orders | `/orders/v1` | Create and manage orders |
+
+See [API documentation](docs/API.md) for endpoint details, example payloads, and authorization requirements.
+
+## Configuration
+
+The Docker Compose setup reads the following variables:
+
+| Variable | Purpose | Default for local Compose |
+| --- | --- | --- |
+| `DB_USERNAME` | Application database username | `ecommerce` |
+| `DB_PASSWORD` | Application database password | `ecommerce_dev_password` |
+| `DB_ROOT_PASSWORD` | MariaDB root password | `root_dev_password` |
+
+These defaults are for local development only. Override them before using the stack in any shared or production environment.
+
+## Useful commands
+
+```bash
+# Rebuild and start
+docker compose up --build -d
+
+# View service status
+docker compose ps
+
+# Follow backend logs
+docker compose logs -f backend
+
+# Restart one service
+docker compose restart backend
+
+# Stop containers (preserve database volume)
+docker compose down
+
+# Frontend production build
+cd reactjs && npm run build
+
+# Frontend lint and tests
+cd reactjs && npm run lint && npm test
+
+# Backend tests
+cd Spring && ./mvnw test
+
+# Backend package and JaCoCo report
+cd Spring && ./mvnw verify
+```
+
+## Documentation
+
+- [REST API reference](docs/API.md)
+- [Docker Compose configuration](docker-compose.yml)
+- [Backend Maven configuration](Spring/pom.xml)
+- [Frontend package scripts and dependencies](reactjs/package.json)
+
+## Security notes
+
+- Do not commit `.env` files, database passwords, API keys, or JWT signing secrets.
+- A JWT signing secret has previously been committed in the repository's application configuration. Treat it as exposed: rotate it, move the replacement to an environment variable or secret manager, and invalidate tokens signed with the old secret.
+- Use HTTPS and strong unique credentials outside local development.
+- Review authorization and resource-ownership checks before exposing the API publicly.
+- No payment provider integration is described as part of the current implementation.
