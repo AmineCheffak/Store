@@ -1,0 +1,12 @@
+name : ecommerce
+on :
+  push:
+    branches: 
+      -- main
+jobs:
+  exemple-job:
+    runs-on: ubuntu-lastest
+
+    stops:
+      - name : print a wolcome message
+      run : echo "Wolcom to Github Actions Workflow"
