@@ -161,13 +161,15 @@ cd Store
 
 ### 2. Configure environment variables
 
-The Compose file provides development defaults so the project can be started without creating an environment file. For a safer local setup, create a `.env` file in the repository root:
+The Compose stack uses a **separate local database named `store_local`**. It does not connect to your AWS production database. Copy the example environment file and replace every placeholder:
 
-```dotenv
-DB_USERNAME=ecommerce
-DB_PASSWORD=replace_with_a_strong_local_password
-DB_ROOT_PASSWORD=replace_with_a_strong_root_password
+```bash
+cp .env.example .env
+# Generate a JWT secret, then paste it into .env:
+openssl rand -base64 32
 ```
+
+Set unique values for `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, and `JWT_SECRET` in `.env`. Compose will refuse to start if required values are missing.
 
 Do not commit your real `.env` file. Use unique credentials for every environment.
 
@@ -221,10 +223,10 @@ This option is useful when developing the frontend and backend separately.
 
 ### 1. Create the database
 
-Create the database configured for this project:
+Create a **local-only** database for development:
 
 ```sql
-CREATE DATABASE ecommerces;
+CREATE DATABASE store_local;
 ```
 
 Create a database user and grant it access, or use an existing local development account.
@@ -236,7 +238,7 @@ The backend configuration is in `Spring/src/main/resources/application.propertie
 The expected JDBC URL for a local MariaDB instance is:
 
 ```text
-jdbc:mariadb://localhost:3306/ecommerces
+jdbc:mariadb://localhost:3306/store_local
 ```
 
 ### 3. Start the backend
@@ -289,11 +291,13 @@ The Docker Compose setup reads the following variables:
 
 | Variable | Purpose | Default for local Compose |
 | --- | --- | --- |
-| `DB_USERNAME` | Application database username | `ecommerce` |
-| `DB_PASSWORD` | Application database password | `ecommerce_dev_password` |
-| `DB_ROOT_PASSWORD` | MariaDB root password | `root_dev_password` |
+| `DB_USERNAME` | Local database username | Set in `.env` |
+| `DB_PASSWORD` | Local database password | Set in `.env` |
+| `DB_ROOT_PASSWORD` | Local MariaDB root password | Set in `.env` |
+| `JWT_SECRET` | JWT signing secret | Set in `.env` |
+| `DB_URL` | JDBC URL for manual local runs | `jdbc:mariadb://localhost:3306/store_local` |
 
-These defaults are for local development only. Override them before using the stack in any shared or production environment.
+The Docker Compose file is intended for local development only. Keep AWS production connection details in your deployment platform's protected environment variables or secret manager; never put them in this repository.
 
 ## Useful commands
 
@@ -335,8 +339,8 @@ cd Spring && ./mvnw verify
 
 ## Security notes
 
-- Do not commit `.env` files, database passwords, API keys, or JWT signing secrets.
-- A JWT signing secret has previously been committed in the repository's application configuration. Treat it as exposed: rotate it, move the replacement to an environment variable or secret manager, and invalidate tokens signed with the old secret.
+- Do not commit `.env` files, database passwords, API keys, or JWT signing secrets. The repository includes only a placeholder `.env.example`.
+- A JWT signing secret and database credentials were previously committed in the repository's application configuration. Treat them as exposed: rotate the JWT secret and any real passwords, update production secrets securely, and invalidate tokens signed with the old JWT secret.
 - Use HTTPS and strong unique credentials outside local development.
 - Review authorization and resource-ownership checks before exposing the API publicly.
 - No payment provider integration is described as part of the current implementation.
