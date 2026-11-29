@@ -1,12 +1,16 @@
-name : ecommerce
-on :
+name: ecommerce
+
+on:
   push:
-    branches: 
-      -- main
+    branches:
+      - main
+
+  workflow_dispatch:
+
 jobs:
   exemple-job:
-    runs-on: ubuntu-lastest
+    runs-on: ubuntu-latest
 
-    stops:
-      - name : print a wolcome message
-      run : echo "Wolcom to Github Actions Workflow"
+    steps:
+      - name: Print welcome message
+        run: echo "Welcome to GitHub Actions Workflow"
