@@ -332,6 +332,7 @@ cd Spring && ./mvnw verify
 
 ## Documentation
 
+- [Architecture and UML guide](docs/ARCHITECTURE.md) — class, sequence and activity diagrams, DFD levels 0/1, data model, security flow, and project-defense notes.
 - [REST API reference](docs/API.md)
 - [Docker Compose configuration](docker-compose.yml)
 - [Backend Maven configuration](Spring/pom.xml)
