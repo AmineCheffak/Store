@@ -22,7 +22,6 @@ public class ClientDetailsServiceImp implements UserDetailsService {
         Client client = clientRepository.findByUsername(username)
                 .orElseThrow(CustomResponseException::badCredentials);
 
-        // Client implements UserDetails directly — نرجعوه مباشرة
         return client;
     }
 }
